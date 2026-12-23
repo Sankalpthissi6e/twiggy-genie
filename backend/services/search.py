@@ -3,9 +3,9 @@
 import re
 from collections import defaultdict
 
-from backend.db.connection import transaction
+from backend.db.connection import reading
 from backend.services.delivery import distance_km, eta_minutes
-from backend.services.guardrails import check_dish
+from backend.services.guardrails import check_dish, with_limits
 
 DISHES_SHOWN = 3
 
@@ -22,8 +22,10 @@ def _matches(query: list[str], text: str) -> bool:
 def search_restaurants(user: dict, *, query: str = "", cuisine: str = "", veg_only: bool = False,
                        max_price: int | None = None, min_rating: float | None = None,
                        max_eta_min: int | None = None, min_spice: int | None = None,
-                       max_spice: int | None = None, limit: int = 5) -> dict:
-    with transaction() as db:
+                       max_spice: int | None = None, limit: int = 5,
+                       avoid_allergens: list[str] = ()) -> dict:
+    user = with_limits(user, avoid_allergens, veg_only)
+    with reading() as db:
         restaurants = {r["id"]: r for r in db.execute(
             # The description is left out on purpose: it is untrusted text.
             """select id, name, cuisine, rating::float, lat, lng,

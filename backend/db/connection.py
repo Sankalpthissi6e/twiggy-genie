@@ -38,6 +38,18 @@ def pool() -> ConnectionPool:
 
 
 @contextmanager
+def reading():
+    """For looking things up. Faster than transaction(), because there is nothing to undo."""
+    with pool().connection() as db:
+        db.autocommit = True
+        try:
+            yield db
+        finally:
+            if not db.closed:
+                db.autocommit = False
+
+
+@contextmanager
 def transaction():
     """Everything inside succeeds together, or nothing is saved."""
     with pool().connection() as db:

@@ -101,6 +101,24 @@
           "minimum": 1,
           "title": "Limit",
           "type": "integer"
+        },
+        "avoid_allergens": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extra allergens or ingredients to avoid that the user mentioned, such as peanut. The user's saved allergies are always applied",
+          "title": "Avoid Allergens"
         }
       },
       "title": "search_restaurantsArguments",
@@ -279,6 +297,29 @@
           ],
           "default": null,
           "title": "Max Spice"
+        },
+        "avoid_allergens": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extra allergens or ingredients to avoid that the user mentioned, such as peanut. The user's saved allergies are always applied",
+          "title": "Avoid Allergens"
+        },
+        "veg_only": {
+          "default": false,
+          "title": "Veg Only",
+          "type": "boolean"
         }
       },
       "required": [
@@ -418,6 +459,29 @@
           ],
           "title": "Mode",
           "type": "string"
+        },
+        "avoid_allergens": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extra allergens or ingredients to avoid that the user mentioned, such as peanut. The user's saved allergies are always applied",
+          "title": "Avoid Allergens"
+        },
+        "veg_only": {
+          "default": false,
+          "title": "Veg Only",
+          "type": "boolean"
         }
       },
       "required": [

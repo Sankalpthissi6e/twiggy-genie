@@ -1,15 +1,17 @@
 """One restaurant's menu, without the dishes that are unsafe for this user."""
 
-from backend.db.connection import transaction
+from backend.db.connection import reading
 from backend.services.delivery import distance_km, eta_minutes
 from backend.services.errors import AppError
-from backend.services.guardrails import check_dish
+from backend.services.guardrails import check_dish, with_limits
 from backend.services.search import name_matches
 
 
 def get_menu(user: dict, restaurant_id: str, *, query: str = "", max_price: int | None = None,
-             max_spice: int | None = None) -> dict:
-    with transaction() as db:
+             max_spice: int | None = None, avoid_allergens: list[str] = (),
+             veg_only: bool = False) -> dict:
+    user = with_limits(user, avoid_allergens, veg_only)
+    with reading() as db:
         restaurant = db.execute(
             "select id, name, city, is_open, lat, lng from restaurants where id = %s",
             [restaurant_id.strip().upper()]).fetchone()

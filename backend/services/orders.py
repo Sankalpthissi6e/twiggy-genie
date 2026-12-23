@@ -6,7 +6,7 @@ import os
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from backend.db.connection import transaction
+from backend.db.connection import reading, transaction
 from backend.services.errors import AppError
 
 # A whole delivery is squeezed into this many real seconds, so a demo is quick to watch.
@@ -60,12 +60,12 @@ def _find(db, user: dict, order_id: str, lock: bool = False) -> dict:
 
 
 def track_order(user: dict, order_id: str) -> dict:
-    with transaction() as db:
+    with reading() as db:
         return _describe(_find(db, user, order_id))
 
 
 def list_orders(user: dict) -> list[dict]:
-    with transaction() as db:
+    with reading() as db:
         rows = db.execute(ORDER_SQL + " order by o.placed_at desc limit 20", [user["id"]])
         return [_describe(row) for row in rows]
 

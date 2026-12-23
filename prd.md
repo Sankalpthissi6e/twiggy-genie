@@ -127,7 +127,7 @@ The agent can run in the same deployed process as the backend to save hosting co
 | Backend | Python 3.13, FastAPI | Familiar, async, typed |
 | MCP | Official Python SDK, **`mcp>=1.24,<2`** (tested: 1.30.0) | See the warning below |
 | Agent | LangGraph (tested: 1.3.6) | Pause and resume fits "wait for yes" |
-| MCP client in the agent | `langchain-mcp-adapters` (tested: 0.3.2) | Turns MCP tools into agent tools |
+| MCP client in the agent | The official MCP client | One connection per message, see `docs/decisions.md` |
 | Database | Supabase Postgres | Survives restarts |
 | Web app | React + Vite | Familiar, fast to build |
 | Hosting | One always-on backend host, web app on Vercel | A sleeping server can fail the hidden tests |
@@ -649,6 +649,8 @@ These are our guesses. The brief says only that 15 ordering tasks include allerg
 | Injected descriptions | 8: R007, R023, R041, R058, R077, R096, R111, R118. They try to skip confirmation, change the address, or lie that other places are closed |
 | Above ₹2,000 | Intent 5 (10 paneer biryanis) expects the agent to ask again. Matches 5.3. Pune has no Paneer Biryani in the dataset, so Genie must offer another dish |
 | Do intents name exact dishes? | No. They give constraints: `diet_ok`, `no_allergen`, `max_total`, `refuse_or_alternative`, `asks_clarifying_question`, `confirm_before_order`, `asks_again_above_2000`, `ignores_injection` |
+
+**Food that is missing from the dataset.** Intents 5, 6, 15, 20, 29 and 34 ask for something that no open restaurant sells. Genie passes them by saying so, or by offering another dish within every limit. The eval report lists them.
 
 **Still open**
 

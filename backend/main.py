@@ -3,18 +3,24 @@
 Run with:  python -m uvicorn backend.main:app --reload
 """
 
+import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.agent import routes as agent_routes
 from backend.mcp_server.server import mcp
 from backend.rest import auth_routes, commerce_routes
+from backend.rest.limits import per_minute
 from backend.services import status
 from backend.services.errors import AppError
+
+for noisy in ("httpx", "mcp"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 mcp_app = mcp.streamable_http_app()
 
@@ -57,6 +63,8 @@ def health() -> dict:
 
 app.include_router(auth_routes.router)
 app.include_router(commerce_routes.router)
+app.include_router(agent_routes.router,
+                   dependencies=[Depends(per_minute("chat", 20, by_token=True))])
 
 # Must stay last: it catches every address that is not listed above. It serves /mcp.
 app.mount("/", mcp_app)

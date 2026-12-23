@@ -71,6 +71,11 @@ mcp = FastMCP(
 
 
 Spice = Annotated[int, Field(ge=0, le=5)]
+Avoid = Annotated[
+    list[Annotated[str, Field(max_length=40)]] | None,
+    Field(max_length=20, description=(
+        "Extra allergens or ingredients to avoid that the user mentioned, such as peanut. "
+        "The user's saved allergies are always applied"))]
 
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)
@@ -94,13 +99,15 @@ async def search_restaurants(
     min_spice: Annotated[Spice, Field(description="Use 3 or more for 'spicy'")] | None = None,
     max_spice: Annotated[Spice, Field(description="Use 1 or 2 for 'mild'")] | None = None,
     limit: Annotated[int, Field(ge=1, le=10)] = 5,
+    avoid_allergens: Avoid = None,
 ) -> SearchResult:
     """Find open restaurants in the user's city, with dishes that are safe for their diet and
     allergies. Call this first."""
     return SearchResult(**await run(
         search.search_restaurants, query=query, cuisine=cuisine, veg_only=veg_only,
         max_price=max_price, min_rating=min_rating, max_eta_min=max_eta_min,
-        min_spice=min_spice, max_spice=max_spice, limit=limit))
+        min_spice=min_spice, max_spice=max_spice, limit=limit,
+        avoid_allergens=avoid_allergens or []))
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -109,10 +116,13 @@ async def get_menu(
     query: Annotated[str, Field(max_length=100, description="Words in the dish name")] = "",
     max_price: Annotated[int, Field(gt=0)] | None = None,
     max_spice: Spice | None = None,
+    avoid_allergens: Avoid = None,
+    veg_only: bool = False,
 ) -> Menu:
     """Show one restaurant's dishes that are safe for the user's diet and allergies."""
     return Menu(**await run(menu.get_menu, restaurant_id, query=query, max_price=max_price,
-                            max_spice=max_spice))
+                            max_spice=max_spice, avoid_allergens=avoid_allergens or [],
+                            veg_only=veg_only))
 
 
 @mcp.tool()
@@ -122,9 +132,12 @@ async def add_to_cart(
     mode: Annotated[Literal["add", "set", "new_cart"], Field(description=(
         "add: add this many more. set: make the quantity exactly this, 0 removes the dish. "
         "new_cart: empty the cart first, then add"))] = "add",
+    avoid_allergens: Avoid = None,
+    veg_only: bool = False,
 ) -> Cart:
     """Add a dish, change its quantity or remove it. Unsafe dishes are refused."""
-    return Cart(**await run(cart.add_to_cart, dish_id, quantity, mode))
+    return Cart(**await run(cart.add_to_cart, dish_id, quantity, mode,
+                            avoid_allergens=avoid_allergens or [], veg_only=veg_only))
 
 
 @mcp.tool(annotations=READ_ONLY)

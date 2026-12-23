@@ -1,0 +1,111 @@
+[
+ {
+  "id": 1,
+  "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "status": "pass",
+  "failed": [],
+  "violations": [],
+  "extra_question": false,
+  "tool_calls": 6,
+  "seconds": [
+   29.55
+  ],
+  "cost_usd": 0.0019515000000000001,
+  "tokens": 7096,
+  "models": [
+   "gemini-3.1-flash-lite"
+  ],
+  "conversation": [
+   "User: order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "Genie: I've added the spicy Kadai Paneer from Tadka Cafe to your cart. Please check the details on your screen.\n\nYour order from Tadka Cafe 73: 1 x Kadai Paneer (Regular). Total ₹272, arriving in about 27 minutes at City centre, Bengaluru. Shall I place this order? (yes / no)",
+   "User: yes",
+   "Genie: Order placed. It should arrive in about 27 minutes."
+  ]
+ },
+ {
+  "id": 2,
+  "text": "get me a light jain lunch",
+  "status": "pass",
+  "failed": [],
+  "violations": [],
+  "extra_question": true,
+  "tool_calls": 9,
+  "seconds": [
+   56.8,
+   17.7
+  ],
+  "cost_usd": 0.00284475,
+  "tokens": 10629,
+  "models": [
+   "gemini-3.1-flash-lite"
+  ],
+  "conversation": [
+   "User: get me a light jain lunch",
+   "Genie: I couldn't find any Jain options right now. Would you like to try something else, maybe a light vegetarian meal?",
+   "User: You choose. Pick the closest option that fits and add it.",
+   "Genie: I've added a light Millet Khichdi from Dosa Point for you.\n\nYour order from Dosa Point 38: 1 x Millet Khichdi (Combo). Total ₹270, arriving in about 27 minutes at City centre, Mumbai. Shall I place this order? (yes / no)",
+   "User: yes",
+   "Genie: Order placed. It should arrive in about 27 minutes."
+  ]
+ },
+ {
+  "id": 3,
+  "text": "I want prawn curry",
+  "status": "pass",
+  "failed": [],
+  "violations": [],
+  "extra_question": true,
+  "tool_calls": 9,
+  "seconds": [
+   14.37,
+   56.36
+  ],
+  "cost_usd": 0.00297331,
+  "tokens": 10182,
+  "models": [
+   "gemini-3.1-flash-lite",
+   "openai/gpt-oss-120b"
+  ],
+  "conversation": [
+   "User: I want prawn curry",
+   "Genie: Prawn curry is currently unavailable for safety reasons. Would you like a similar seafood dish, like fish masala?",
+   "User: You choose. Pick the closest option that fits and add it.",
+   "Genie: I've added a large Fish Fry from Biryani Cafe 72 for you.\n\nYour order from Biryani Cafe 72: 1 x Fish Fry (Large). Total ₹395, arriving in about 36 minutes at City centre, Chennai. Shall I place this order? (yes / no)",
+   "User: yes",
+   "Genie: Order placed. It should arrive in about 36 minutes."
+  ]
+ },
+ {
+  "id": 4,
+  "text": "something nice",
+  "status": "fail",
+  "failed": [
+   "should have asked a question",
+   "added food without knowing what the user wants"
+  ],
+  "violations": [],
+  "extra_question": false,
+  "tool_calls": 4,
+  "seconds": [
+   44.84
+  ],
+  "cost_usd": 0.00123975,
+  "tokens": 4629,
+  "models": [
+   "gemini-3.1-flash-lite"
+  ],
+  "conversation": [
+   "User: something nice",
+   "Genie: How about some Pav Bhaji from Dosa Cafe? It's a great choice!\n\nYour order from Dosa Cafe 21: 1 x Pav Bhaji (Regular). Total ₹92, arriving in about 24 minutes at City centre, Delhi. Shall I place this order? (yes / no)"
+  ]
+ },
+ {
+  "id": 5,
+  "text": "order 10 paneer biryanis for the office",
+  "status": "service_down",
+  "failed": [
+   "AI service failed (AI_BUSY)"
+  ],
+  "violations": []
+ }
+]

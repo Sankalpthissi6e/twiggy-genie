@@ -1,9 +1,9 @@
 """The cart. One per user, holding dishes from one restaurant."""
 
-from backend.db.connection import transaction
+from backend.db.connection import reading, transaction
 from backend.services.delivery import distance_km, eta_minutes
 from backend.services.errors import AppError
-from backend.services.guardrails import check_dish
+from backend.services.guardrails import check_dish, with_limits
 
 BIG_ORDER = 2000  # rupees. Above this, the user must confirm twice
 MAX_QUANTITY = 20
@@ -68,11 +68,12 @@ def summary(user: dict, lines: list[dict]) -> dict:
 
 
 def view_cart(user: dict) -> dict:
-    with transaction() as db:
+    with reading() as db:
         return summary(user, read_lines(db, user))
 
 
-def add_to_cart(user: dict, dish_id: str, quantity: int = 1, mode: str = "add") -> dict:
+def add_to_cart(user: dict, dish_id: str, quantity: int = 1, mode: str = "add",
+                avoid_allergens: list[str] = (), veg_only: bool = False) -> dict:
     """mode 'add' adds more, 'set' fixes the quantity (0 removes), 'new_cart' starts again."""
     with transaction() as db:
         cart = lock_cart(db, user)
@@ -92,7 +93,7 @@ def add_to_cart(user: dict, dish_id: str, quantity: int = 1, mode: str = "add") 
             if quantity < 1:
                 raise AppError("INVALID_INPUT", "Quantity must be at least 1.",
                                "To remove a dish, use mode 'set' with quantity 0.", 422)
-            error = problem(user, dish)
+            error = problem(with_limits(user, avoid_allergens, veg_only), dish)
             if error:
                 raise error
             if mode == "new_cart":

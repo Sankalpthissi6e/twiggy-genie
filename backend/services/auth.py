@@ -8,7 +8,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from psycopg.errors import UniqueViolation
 
-from backend.db.connection import transaction
+from backend.db.connection import reading, transaction
 from backend.services import profiles
 from backend.services.errors import AppError
 
@@ -63,7 +63,7 @@ def eval_token(**profile) -> str:
 
 def user_from_token(token: str) -> dict | None:
     """The only way the system learns who is calling."""
-    with transaction() as db:
+    with reading() as db:
         return db.execute(
             """select users.* from api_tokens join users on users.id = api_tokens.user_id
                where token_hash = %s and expires_at > now() and revoked_at is null""",
