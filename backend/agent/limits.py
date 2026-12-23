@@ -25,6 +25,19 @@ NO = {"no", "n", "nope", "nahi", "nahin", "stop"}
 NO_EXTRA = {"thanks", "thank", "you", "please", "it", "order", "do", "not", "now"}
 
 
+# If a message has only these words, there is nothing to search for, so Genie must ask.
+VAGUE = set("""i me my we us you am im is are it that this a an the some something for to of and
+    with want need get give make order buy bring find have eat eating like would could can please pls
+    hi hey hello genie nice good great tasty yummy delicious food meal lunch dinner breakfast snack
+    hungry today tonight now one two three four five double more again same kuch khana accha acha
+    chahiye mujhe do""".split())
+
+
+def is_vague(text: str) -> bool:
+    """'something nice' and 'make it two' are vague. 'a light lunch' is not: light is a clue."""
+    return set(re.findall(r"[a-z]+", text.lower().replace("'", ""))) <= VAGUE
+
+
 def read_limits(text: str) -> dict:
     found = [word for match in AVOID.findall(text)
              for word in re.findall(ALLERGEN_WORDS, match, re.I)]

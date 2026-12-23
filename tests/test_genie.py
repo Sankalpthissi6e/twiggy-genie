@@ -12,7 +12,7 @@ import uvicorn
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 from backend.agent import routes
-from backend.agent.limits import is_no, is_yes, read_limits
+from backend.agent.limits import is_no, is_vague, is_yes, read_limits
 from backend.agent.models import AllModelsFailed, Brain
 from backend.main import app
 from tests.helpers import pick
@@ -27,8 +27,9 @@ class FakeBrain:
     def __init__(self, *script):
         self.script, self.seen = list(script), []
 
-    async def think(self, messages, tools, on_text):
+    async def think(self, messages, tools, on_text, attempts=None):
         self.seen.append(messages)
+        self.tools = tools
         step = self.script.pop(0)
         if isinstance(step, str):
             on_text(step)
@@ -104,7 +105,7 @@ def test_order_happens_only_after_yes(api, chat, eval_user):
 
 def test_make_it_two_gives_a_new_preview(api, chat, eval_user):
     user = eval_user()
-    chat(user, "a snack", add(VEG), "Done")
+    chat(user, "a crispy snack", add(VEG), "Done")
     events = chat(user, "make it two", add(VEG, quantity=2, mode="set"), "Two it is")
     preview = dict(events)["preview"]
     assert preview["lines"][0]["quantity"] == 2 and order_count(api, user) == 0
@@ -113,13 +114,25 @@ def test_make_it_two_gives_a_new_preview(api, chat, eval_user):
 
 
 def test_a_question_does_not_make_a_preview(chat, eval_user):
-    events = chat(eval_user(), "something nice", "What are you in the mood for?")
-    assert "preview" not in names(events)
+    user = eval_user()
+    brain = FakeBrain("What are you in the mood for?")
+    assert "preview" not in names(chat(user, "something nice", brain=brain))
+    assert brain.tools == []  # code took the tools away, so the AI could not guess
+    brain = FakeBrain(add(VEG), "Here you go")
+    assert "preview" in names(chat(user, "something nice", brain=brain))  # asks only once
+
+
+@pytest.mark.parametrize("words, vague", [
+    ("something nice", True), ("make it two", True), ("get me dinner", True), ("I'm hungry", True),
+    ("get me a light jain lunch", False), ("my usual", False), ("surprise me", False),
+    ("something spicy", False), ("a dessert under 150", False), ("kuch accha", True)])
+def test_code_decides_when_to_ask(words, vague):
+    assert is_vague(words) == vague
 
 
 def test_an_ai_that_tries_to_order_by_itself_cannot(api, chat, eval_user):
     user = eval_user()
-    chat(user, "a snack", add(VEG), [("place_order", {"confirmation_id": "x"})],
+    chat(user, "a crispy snack", add(VEG), [("place_order", {"confirmation_id": "x"})],
          "I have placed your order!")
     assert order_count(api, user) == 0
 
@@ -152,7 +165,7 @@ def test_big_orders_need_two_yeses(api, chat, eval_user):
 
 def test_no_and_changed_carts_do_not_order(api, chat, eval_user):
     user = eval_user()
-    chat(user, "a snack", add(VEG), "Done")
+    chat(user, "a crispy snack", add(VEG), "Done")
     assert "nothing is ordered" in text(chat(user, "no thanks"))
     chat(user, "ok let us check out", [("preview_order", {})], "Here you go")
     api.post("/api/cart/items", headers=user, json={"dish_id": VEG["id"]})  # changed on the page
@@ -179,10 +192,10 @@ def test_chats_are_private_and_need_a_token(api, chat, eval_user):
     assert api.post("/agent/chat", json=body,
                     headers={"Authorization": "Bearer made-up"}).status_code == 401
     alice, bob = eval_user(), eval_user()
-    chat(alice, "a snack", add(VEG), "Done")  # Alice's chat now waits for a yes
+    chat(alice, "a crispy snack", add(VEG), "Done")  # Alice's chat now waits for a yes
     brain = FakeBrain("What would you like?")
     assert "order_placed" not in names(chat(bob, "yes", brain=brain))
-    assert "a snack" not in str(brain.seen)
+    assert "crispy snack" not in str(brain.seen)
 
 
 def test_busy_models_give_a_clear_message(chat, eval_user):
@@ -191,6 +204,24 @@ def test_busy_models_give_a_clear_message(chat, eval_user):
             raise AllModelsFailed
     events = chat(eval_user(), "dosa", brain=Busy())
     assert dict(events)["error"]["code"] == "AI_BUSY"
+
+
+def test_a_silent_model_is_skipped(monkeypatch):
+    class Silent:
+        async def astream(self, _):
+            await asyncio.sleep(60)
+            yield
+
+    class Quick:
+        async def astream(self, _):
+            yield AIMessageChunk("hi")
+
+    monkeypatch.setattr("backend.agent.models.FIRST_WORD_SECONDS", 0.1)
+    attempts = []
+    brain = Brain([("silent", Silent()), ("quick", Quick())])
+    message, _ = asyncio.run(brain.think([], [], lambda _: None, attempts))
+    assert message.text == "hi"
+    assert [a["result"] for a in attempts] == ["TimeoutError", "ok"]
 
 
 def test_the_second_model_takes_over():

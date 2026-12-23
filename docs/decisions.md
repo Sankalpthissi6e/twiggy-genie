@@ -14,3 +14,15 @@
 - **What:** Genie uses the official MCP client directly.
 - **Why:** the adapter opens a new connection for each tool call. One connection per message is
   faster, and there is one less package to explain.
+
+## 3. Code decides when to ask (23 Dec 2026)
+
+- **What failed:** in the first real eval run, "something nice" (request 4) got Pav Bhaji instead of
+  a question. The instructions told the AI to ask, but also to act quickly, and it guessed.
+- **What changed:** `is_vague` in `limits.py` checks if the message has anything to search for. If
+  not, Genie gets no tools for that answer, so it can only ask. It asks at most once.
+- **Same run, request 2:** "light jain lunch" found nothing at first, because the AI searched for the
+  word "jain". Search now ignores words that never appear in dish names.
+- **Same run, speed:** the median answer took 37 seconds. A model that says nothing for 8 seconds is
+  now skipped for the next one, and each result records how long every AI call took.
+- **Before:** 3 of 4 passed (1 more was not scored, because the AI services were busy).

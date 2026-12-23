@@ -46,7 +46,8 @@ async def run_turn(token: str, body: ChatMessage, emit) -> None:
         log.warning("turn failed: %s", "all models busy" if busy else repr(error)[:300])
         emit("error", {"code": "AI_BUSY", "message": BUSY} if busy
              else {"code": "FAILED", "message": BROKEN})
-    used = {**turn.usage, "tool_calls": turn.tool_calls} if turn else {}
+    used = {**turn.usage, "tool_calls": turn.tool_calls,
+            "tool_seconds": round(turn.tool_seconds, 1)} if turn else {}
     emit("done", {**used, "seconds": round(time.monotonic() - began, 2)})
 
 

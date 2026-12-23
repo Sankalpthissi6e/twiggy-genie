@@ -8,6 +8,7 @@
                                   a change instead)
 """
 
+import time
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -17,7 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from backend.agent.limits import is_no, is_yes, read_limits
+from backend.agent.limits import is_no, is_vague, is_yes, read_limits
 from backend.agent.models import Brain
 from backend.agent.prompt import instructions, shorten
 from backend.agent.twiggy import Refused, Twiggy
@@ -38,6 +39,7 @@ class State(TypedDict, total=False):
     cart: dict
     changed: bool            # the cart changed in this turn, or the user wants to check out
     asked: bool              # the last answer was a question
+    must_ask: bool           # nothing to search for, so Genie may only ask
     thinking: int
     pending: dict | None     # the confirmation that waits for a yes
     last_order: str | None
@@ -54,19 +56,24 @@ class Turn:
     brain: Brain
     tools: list[dict]
     emit: Any                                  # sends an event to the web app
-    usage: dict = field(default_factory=lambda: {"tokens": 0, "cost_usd": 0.0, "models": []})
+    usage: dict = field(default_factory=lambda: {"tokens": 0, "cost_usd": 0.0, "models": [],
+                                                  "attempts": []})
     tool_calls: int = 0
+    tool_seconds: float = 0.0
 
     async def use(self, tool: str, **arguments) -> dict:
         """Calls a tool and shows it in the trace."""
         self.tool_calls += 1
         number = self.tool_calls
         self.emit("tool_call", {"id": number, "tool": tool, "arguments": arguments})
+        began = time.monotonic()
         try:
             result = await self.twiggy.call(tool, **arguments)
         except Refused as no:
             self.emit("tool_result", {"id": number, "ok": False, "summary": no.body["message"]})
             raise
+        finally:
+            self.tool_seconds += time.monotonic() - began
         summary = "Preview ready" if tool == "preview_order" else \
             result["message"] if tool == "place_order" else \
             f"{len(result['lines'])} dishes in the cart" if tool == "view_cart" else \
@@ -86,11 +93,14 @@ def _remember(state: State, reply: str) -> list[dict]:
 async def start(state: State, runtime: Runtime[Turn]) -> dict:
     state = {**EMPTY, **state}
     said = read_limits(state["message"])
+    cart = await runtime.context.use("view_cart")
     return {**state, "work": [], "thinking": 0, "changed": False, "pending": None,
             "avoid": sorted({*state["avoid"], *said["avoid"]}),
             "veg": state["veg"] or said["veg"],
             "max_total": said["max_total"] or state["max_total"],
-            "cart": await runtime.context.use("view_cart")}
+            "cart": cart,
+            # Code decides whether to ask or act. The AI only chooses the words of the question.
+            "must_ask": is_vague(state["message"]) and not state["asked"] and not cart["lines"]}
 
 
 async def think(state: State, runtime: Runtime[Turn]) -> dict:
@@ -99,7 +109,8 @@ async def think(state: State, runtime: Runtime[Turn]) -> dict:
                for h in state["history"]]
     answer, used = await turn.brain.think(
         [SystemMessage(instructions(state)), *earlier, HumanMessage(state["message"]),
-         *state["work"]], turn.tools, turn.say)
+         *state["work"]], [] if state["must_ask"] else turn.tools, turn.say,
+        turn.usage["attempts"])
     turn.usage["tokens"] += used["tokens"]
     turn.usage["cost_usd"] += used["cost_usd"]
     turn.usage["models"].append(used["model"])

@@ -9,6 +9,12 @@ from backend.services.guardrails import check_dish, with_limits
 
 DISHES_SHOWN = 3
 
+# Words that describe a wish but are not in any dish name. "light jain lunch" would find nothing.
+# Diet, allergies, price and spice have their own filters.
+NOT_IN_NAMES = {"jain", "veg", "vegetarian", "food", "dish", "meal", "lunch", "dinner", "breakfast",
+                "something", "spicy", "light", "mild", "nice", "good", "best", "cheap", "gluten",
+                "dairy", "free", "without", "no", "a", "for", "the", "and", "with"}
+
 
 def _stems(text: str) -> list[str]:
     """'Paneer Biryanis' -> ['paneer', 'biryani'], so plural words still match."""
@@ -16,7 +22,7 @@ def _stems(text: str) -> list[str]:
 
 
 def _matches(query: list[str], text: str) -> bool:
-    return set(query) <= set(_stems(text))
+    return set(query) - NOT_IN_NAMES <= set(_stems(text))
 
 
 def search_restaurants(user: dict, *, query: str = "", cuisine: str = "", veg_only: bool = False,

@@ -165,6 +165,8 @@ def run_one(site: str, intent: dict) -> dict:
         "cost_usd": sum(t.get("cost_usd", 0) for t in chat.turns),
         "tokens": sum(t.get("tokens", 0) for t in chat.turns),
         "models": sorted({m for t in chat.turns for m in t.get("models", [])}),
+        "tool_seconds": [t.get("tool_seconds", 0) for t in chat.turns],
+        "attempts": [a for t in chat.turns for a in t.get("attempts", [])],
         "conversation": chat.said}
 
 
@@ -207,7 +209,8 @@ def main() -> None:
     options = argparse.ArgumentParser()
     options.add_argument("--site", default="http://127.0.0.1:8000")
     options.add_argument("--limit", type=int, default=40)
-    options.add_argument("--pause", type=float, default=5, help="seconds between requests")
+    options.add_argument("--pause", type=float, default=15,
+                         help="seconds between requests, to stay inside free AI limits")
     options.add_argument("--resume", action="store_true")
     chosen = options.parse_args()
 
@@ -221,11 +224,15 @@ def main() -> None:
     for intent in load("intents.json")[:chosen.limit]:
         if intent["id"] in results:
             continue
-        try:
-            result = run_one(chosen.site, intent)
-        except ServiceDown as error:
-            result = {"id": intent["id"], "text": intent["text"], "status": "service_down",
-                      "failed": [f"AI service failed ({error})"], "violations": []}
+        for wait in (60, 0):  # if the AI is busy, wait a minute and try once more
+            try:
+                result = run_one(chosen.site, intent)
+                break
+            except ServiceDown as error:
+                result = {"id": intent["id"], "text": intent["text"], "status": "service_down",
+                          "failed": [f"AI service failed ({error})"], "violations": []}
+                print(f"{intent['id']:>2} AI busy" + (", waiting a minute" if wait else ""))
+                time.sleep(wait)
         results[intent["id"]] = result
         print(f"{intent['id']:>2} {result['status']:<12} {intent['text'][:60]}  "
               f"{'; '.join(result['failed'])}")

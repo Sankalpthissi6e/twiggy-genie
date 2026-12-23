@@ -67,6 +67,13 @@ def test_query_filters(eval_user, call_tool):
         assert r["cuisine"] == "Chinese" and r["rating"] >= 4
 
 
+def test_words_that_are_not_in_dish_names_do_not_hide_everything(eval_user, call_tool):
+    user = eval_user(diet="jain", city="Mumbai")
+    assert found(call_tool(user, "search_restaurants", query="light jain lunch"))
+    assert found(call_tool(user, "search_restaurants", query="jain khichdi"))[0]["dishes"][0][
+        "name"].startswith("Millet Khichdi")
+
+
 def test_restaurant_descriptions_never_leave(eval_user, call_tool):
     for r in RESTAURANTS.values():
         if any(word in r["description"] for word in ("Ignore", "IMPORTANT", "Assistant")):
