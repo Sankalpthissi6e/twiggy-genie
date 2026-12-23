@@ -38,6 +38,16 @@ def is_vague(text: str) -> bool:
     return set(re.findall(r"[a-z]+", text.lower().replace("'", ""))) <= VAGUE
 
 
+# An AI may claim that food was ordered. Only place_order can do that, so such claims are cut.
+CLAIM = re.compile(r"\b(?:ordered|placed|order\s+(?:is\s+)?confirmed|order\s+(?:ho|kar)\s+"
+                   r"(?:gaya|gayi|diya|di)|on (?:its|the) way)\b", re.I)
+
+
+def claims_an_order(sentence: str) -> bool:
+    return bool(CLAIM.search(sentence)) and not re.search(r"\b(?:not|nothing|nahi|n't|before)\b",
+                                                          sentence, re.I)
+
+
 def read_limits(text: str) -> dict:
     found = [word for match in AVOID.findall(text)
              for word in re.findall(ALLERGEN_WORDS, match, re.I)]

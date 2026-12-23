@@ -12,7 +12,7 @@ import uvicorn
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 from backend.agent import routes
-from backend.agent.limits import is_no, is_vague, is_yes, read_limits
+from backend.agent.limits import claims_an_order, is_no, is_vague, is_yes, read_limits
 from backend.agent.models import AllModelsFailed, Brain
 from backend.main import app
 from tests.helpers import pick
@@ -135,6 +135,21 @@ def test_an_ai_that_tries_to_order_by_itself_cannot(api, chat, eval_user):
     chat(user, "a crispy snack", add(VEG), [("place_order", {"confirmation_id": "x"})],
          "I have placed your order!")
     assert order_count(api, user) == 0
+
+
+def test_false_claims_of_an_order_are_cut(chat, eval_user):
+    events = chat(eval_user(), "a crispy snack", add(VEG),
+                  "Great choice! 10 ka order ho gaya hai. I have placed your order! Enjoy.")
+    said = text(events).split("Your order from")[0]
+    assert said.strip() == "Great choice! Enjoy."
+
+
+@pytest.mark.parametrize("sentence, claim", [
+    ("Your order is placed.", True), ("I ordered it for you.", True), ("Order ho gaya!", True),
+    ("Your order is confirmed.", True), ("What would you like to order?", False),
+    ("Nothing is ordered yet.", False), ("I added a dosa to your cart.", False)])
+def test_claims(sentence, claim):
+    assert claims_an_order(sentence) == claim
 
 
 def test_an_ai_that_ignores_the_allergy_is_stopped(api, chat, eval_user):

@@ -26,3 +26,13 @@
 - **Same run, speed:** the median answer took 37 seconds. A model that says nothing for 8 seconds is
   now skipped for the next one, and each result records how long every AI call took.
 - **Before:** 3 of 4 passed (1 more was not scored, because the AI services were busy).
+
+## 4. Speed and honesty after the second eval run (23 Dec 2026)
+
+- **What we saw:** 5 of 5 passed, but the median answer took 18.6 seconds. The timings showed two
+  causes: Gemini often stayed silent, and each tool call took about 2.4 seconds because the database
+  was in Ireland, far from the server and the users.
+- **What changed:** Groq now comes first, with Gemini as the backup. The database moves to Asia.
+- **False claim:** Genie once said "10 ka order ho gaya hai" (ordered) before the user's yes. Nothing
+  was ordered, but the words were wrong. Code now cuts any sentence that claims an order.
+- **Language:** Genie answered English messages in Hinglish. It now follows the latest message.

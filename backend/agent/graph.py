@@ -8,6 +8,7 @@
                                   a change instead)
 """
 
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
@@ -18,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from backend.agent.limits import is_no, is_vague, is_yes, read_limits
+from backend.agent.limits import claims_an_order, is_no, is_vague, is_yes, read_limits
 from backend.agent.models import Brain
 from backend.agent.prompt import instructions, shorten
 from backend.agent.twiggy import Refused, Twiggy
@@ -41,6 +42,7 @@ class State(TypedDict, total=False):
     asked: bool              # the last answer was a question
     must_ask: bool           # nothing to search for, so Genie may only ask
     thinking: int
+    spoken: str              # what the user was shown of the AI's last answer
     pending: dict | None     # the confirmation that waits for a yes
     last_order: str | None
 
@@ -85,6 +87,23 @@ class Turn:
         self.emit("token", {"text": text})
 
 
+class Speaker:
+    """Passes the AI's words on, sentence by sentence, but drops false claims of an order."""
+
+    def __init__(self, say, may_mention_orders: bool):
+        self.say, self.free, self.waiting, self.said = say, may_mention_orders, "", ""
+
+    def hear(self, text: str, last: bool = False) -> None:
+        self.waiting += text
+        *ready, self.waiting = re.split(r"(?<=[.!?\n])(?=\s)", self.waiting)
+        if last:
+            ready, self.waiting = [*ready, self.waiting], ""
+        for sentence in ready:
+            if sentence and (self.free or not claims_an_order(sentence)):
+                self.said += sentence
+                self.say(sentence)
+
+
 def _remember(state: State, reply: str) -> list[dict]:
     new = [{"role": "user", "text": state["message"]}, {"role": "genie", "text": reply}]
     return (state["history"] + new)[-HISTORY:]
@@ -107,14 +126,17 @@ async def think(state: State, runtime: Runtime[Turn]) -> dict:
     turn = runtime.context
     earlier = [(HumanMessage if h["role"] == "user" else AIMessage)(h["text"])
                for h in state["history"]]
+    speaker = Speaker(turn.say, may_mention_orders=bool(state["last_order"]))
     answer, used = await turn.brain.think(
         [SystemMessage(instructions(state)), *earlier, HumanMessage(state["message"]),
-         *state["work"]], [] if state["must_ask"] else turn.tools, turn.say,
+         *state["work"]], [] if state["must_ask"] else turn.tools, speaker.hear,
         turn.usage["attempts"])
+    speaker.hear("", last=True)
     turn.usage["tokens"] += used["tokens"]
     turn.usage["cost_usd"] += used["cost_usd"]
     turn.usage["models"].append(used["model"])
-    return {"work": state["work"] + [answer], "thinking": state["thinking"] + 1}
+    return {"work": state["work"] + [answer], "thinking": state["thinking"] + 1,
+            "spoken": speaker.said.strip()}
 
 
 def after_think(state: State) -> Literal["use_tools", "preview", "finish"]:
@@ -161,8 +183,8 @@ async def use_tools(state: State, runtime: Runtime[Turn]) -> dict:
 
 
 async def finish(state: State, runtime: Runtime[Turn]) -> dict:
-    reply = str(state["work"][-1].text)
-    if not reply:  # the AI ran out of steps
+    reply = state["spoken"]
+    if not reply:  # the AI ran out of steps, or said only something false
         reply = "Sorry, I could not work that out. Could you say it another way?"
         runtime.context.say(reply)
     return {"history": _remember(state, reply), "work": [], "asked": "?" in reply}
@@ -181,7 +203,7 @@ async def preview(state: State, runtime: Runtime[Turn]) \
         -> Command[Literal["wait_for_yes", "__end__"]]:
     """Always written by code, so the price and address can never be made up."""
     turn = runtime.context
-    before = str(state["work"][-1].text) if state["work"] else ""
+    before = state["spoken"] if state["work"] else ""
     try:
         result = await turn.use("preview_order")
     except Refused as no:

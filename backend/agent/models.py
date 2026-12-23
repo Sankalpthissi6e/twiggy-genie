@@ -10,8 +10,9 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 
 log = logging.getLogger("genie")
 
-DEFAULT_MODELS = "google:gemini-3.1-flash-lite,groq:openai/gpt-oss-120b,google:gemini-2.5-flash"
-FIRST_WORD_SECONDS = 8  # a model that stays silent this long is skipped
+# Groq is first because it answered in under 1 second in our evals, while Gemini often hung.
+DEFAULT_MODELS = "groq:openai/gpt-oss-120b,google:gemini-3.1-flash-lite,google:gemini-2.5-flash"
+FIRST_WORD_SECONDS = 6  # a model that stays silent this long is skipped
 CALL_SECONDS = 25
 REST_SECONDS = 30  # how long a busy or silent model is left alone
 
