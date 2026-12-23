@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.mcp_server.server import mcp
-from backend.rest import auth_routes
+from backend.rest import auth_routes, commerce_routes
 from backend.services import status
 from backend.services.errors import AppError
 
@@ -56,6 +56,7 @@ def health() -> dict:
 
 
 app.include_router(auth_routes.router)
+app.include_router(commerce_routes.router)
 
 # Must stay last: it catches every address that is not listed above. It serves /mcp.
 app.mount("/", mcp_app)

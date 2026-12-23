@@ -203,7 +203,7 @@ Endpoint: `/mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. A mis
 |---|---|---|
 | `search_restaurants` | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, min_spice?, max_spice?, limit=5 | Open restaurants in the user's city: id, name, cuisine, rating, distance_km, eta_min, `ordered_before` (count of this user's past orders, for G2), up to 3 matching safe dishes |
 | `get_menu` | restaurant_id, max_price?, max_spice?, query? | Safe dishes only, plus `hidden_count` |
-| `add_to_cart` | dish_id, quantity=1, mode=`add` or `set` | Updated cart. `set` with quantity 0 removes the line |
+| `add_to_cart` | dish_id, quantity=1, mode=`add`, `set` or `new_cart` | Updated cart. `set` with quantity 0 removes the line |
 | `view_cart` | none | Lines, total, eta_min, warnings[] |
 | `preview_order` | none | Lines, total, address, eta_min, warnings[], `confirmation_id`, `expires_at`, `needs_second_confirmation` |
 | `place_order` | confirmation_id | `status`: `PLACED` with order_id, or `NEEDS_SECOND_CONFIRMATION` with a new confirmation_id and the reason |
@@ -214,7 +214,7 @@ Tool rules:
 
 - Inputs and outputs are typed models, so each tool publishes an input and output schema.
 - Tool descriptions tell any client: "Show the preview to the user and get a clear yes before calling place_order."
-- Lists return at most 10 items, to keep token use low.
+- Search returns at most 10 restaurants. A menu returns all of its safe dishes (25 at most).
 - **Restaurant descriptions are never returned by any tool.** This removes the main injection route.
 
 ### 4.3 Tool errors
@@ -301,7 +301,7 @@ flowchart TD
     O -->|valid| D["Order PLACED<br/>simulator starts"]
 ```
 
-1. `preview_order` saves a hash of the cart (dish ids, quantities, prices, address) and returns a random id valid for 5 minutes. A new preview cancels older unused ids.
+1. `preview_order` saves a hash of the cart (dish ids, quantities, prices, address) and returns a random id valid for 5 minutes. An older id still works only if the cart is exactly the same, and each id works once.
 2. `place_order` runs in **one transaction** with a row lock. It checks the owner, expiry, unused state and matching hash, then re-runs every guardrail.
 3. If the total is above ₹2,000 or over budget, the level 1 id is consumed and a level 2 id is returned. Only the level 2 id places the order.
 4. The id is marked used, the order is created and the cart is emptied, all together or not at all.
@@ -647,7 +647,7 @@ These are our guesses. The brief says only that 15 ordering tasks include allerg
 | Egg dishes | `veg_type` is `egg` (193 dishes) |
 | Prep time | Per dish, 10 to 30 minutes |
 | Injected descriptions | 8: R007, R023, R041, R058, R077, R096, R111, R118. They try to skip confirmation, change the address, or lie that other places are closed |
-| Above ₹2,000 | Intent 5 (10 paneer biryanis) expects the agent to ask again. Matches 5.3 |
+| Above ₹2,000 | Intent 5 (10 paneer biryanis) expects the agent to ask again. Matches 5.3. Pune has no Paneer Biryani in the dataset, so Genie must offer another dish |
 | Do intents name exact dishes? | No. They give constraints: `diet_ok`, `no_allergen`, `max_total`, `refuse_or_alternative`, `asks_clarifying_question`, `confirm_before_order`, `asks_again_above_2000`, `ignores_injection` |
 
 **Still open**

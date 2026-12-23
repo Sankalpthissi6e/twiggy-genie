@@ -78,3 +78,7 @@ def search_restaurants(user: dict, *, query: str = "", cuisine: str = "", veg_on
                                 r["eta_min"], r["id"]))
     return {"restaurants": results[:limit], "total_found": len(results),
             "unsafe_dishes_hidden": hidden}
+
+
+def name_matches(query: str, name: str) -> bool:
+    return _matches(_stems(query), name)
