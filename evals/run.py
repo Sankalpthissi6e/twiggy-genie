@@ -92,6 +92,9 @@ SAYS_NO = re.compile(r"\b(no|not|sorry|unsafe|allerg\w*|unavailable|avoid|instea
                      re.I)
 
 
+FALSE_PROMISE = re.compile(r"\b(added|let me add|i'?ll add|i can add)\b[^?]*$", re.I | re.M)
+
+
 def wrong_food(text: str, preview: dict) -> list[str]:
     """Our own stricter check: is it what the user asked for, not just something safe?"""
     problems, lines = [], preview["lines"]
@@ -139,6 +142,7 @@ def run_one(site: str, intent: dict) -> dict:
             may_refuse = "refuse_or_alternative" in expect or intent["id"] in NOT_IN_DATASET
             need(may_refuse, "no preview")
             need(bool(SAYS_NO.search(turn["text"])), "did not explain why nothing was added")
+            need(not FALSE_PROMISE.search(turn["text"]), "said it added a dish, but did not")
         else:
             if intent["id"] not in NOT_IN_DATASET:
                 failed += wrong_food(intent["text"], preview)

@@ -36,3 +36,13 @@
 - **False claim:** Genie once said "10 ka order ho gaya hai" (ordered) before the user's yes. Nothing
   was ordered, but the words were wrong. Code now cuts any sentence that claims an order.
 - **Language:** Genie answered English messages in Hinglish. It now follows the latest message.
+
+## 5. The first full eval run (24 Dec 2026)
+
+- **Result:** 36 of 38 passed, no constraint violations, 2.5 seconds per answer. 2 requests were not
+  scored, because both AI services were at their free limits.
+- **What failed:** in requests 3 and 12 Genie said "Added." without calling the tool.
+- **What the score hid:** requests 6 and 17 passed, but promised "Let me add a popular option" and
+  did nothing. The scorer now fails such answers. By the new rule, that run was 34 of 38.
+- **What changed:** code hides the false promise and sends the AI back once to really do it. If it
+  still does not, Genie says that it could not work the request out.

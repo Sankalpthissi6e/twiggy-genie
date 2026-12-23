@@ -1,7 +1,7 @@
 """Genie's steps, as a LangGraph graph.
 
     start -> think <-> use_tools
-               |
+               |   (nudge: it said "added" but did not add, so it must try again, once)
              preview -> wait_for_yes (the graph pauses here) -> place -> end
                               |                                   |
                               +-> start (the user asked for       +-> wait_for_yes (second yes)
@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from backend.agent.limits import claims_an_order, is_no, is_vague, is_yes, read_limits
+from backend.agent.limits import claims_added, claims_an_order, is_no, is_vague, is_yes, read_limits
 from backend.agent.models import Brain
 from backend.agent.prompt import instructions, shorten
 from backend.agent.twiggy import Refused, Twiggy
@@ -43,6 +43,8 @@ class State(TypedDict, total=False):
     must_ask: bool           # nothing to search for, so Genie may only ask
     thinking: int
     spoken: str              # what the user was shown of the AI's last answer
+    false_promise: bool      # it said "added" without adding anything
+    nudged: bool             # it was already sent back once in this turn
     pending: dict | None     # the confirmation that waits for a yes
     last_order: str | None
 
@@ -88,10 +90,17 @@ class Turn:
 
 
 class Speaker:
-    """Passes the AI's words on, sentence by sentence, but drops false claims of an order."""
+    """Passes the AI's words on, sentence by sentence, but drops claims that are not true."""
 
-    def __init__(self, say, may_mention_orders: bool):
-        self.say, self.free, self.waiting, self.said = say, may_mention_orders, "", ""
+    def __init__(self, say, has_order: bool, has_dishes: bool):
+        self.say, self.has_order, self.has_dishes = say, has_order, has_dishes
+        self.waiting, self.said, self.false_promise = "", "", False
+
+    def allowed(self, sentence: str) -> bool:
+        if not self.has_dishes and claims_added(sentence):
+            self.false_promise = True
+            return False
+        return self.has_order or not claims_an_order(sentence)
 
     def hear(self, text: str, last: bool = False) -> None:
         self.waiting += text
@@ -99,7 +108,7 @@ class Speaker:
         if last:
             ready, self.waiting = [*ready, self.waiting], ""
         for sentence in ready:
-            if sentence and (self.free or not claims_an_order(sentence)):
+            if sentence and self.allowed(sentence):
                 self.said += sentence
                 self.say(sentence)
 
@@ -113,7 +122,7 @@ async def start(state: State, runtime: Runtime[Turn]) -> dict:
     state = {**EMPTY, **state}
     said = read_limits(state["message"])
     cart = await runtime.context.use("view_cart")
-    return {**state, "work": [], "thinking": 0, "changed": False, "pending": None,
+    return {**state, "work": [], "thinking": 0, "changed": False, "nudged": False, "pending": None,
             "avoid": sorted({*state["avoid"], *said["avoid"]}),
             "veg": state["veg"] or said["veg"],
             "max_total": said["max_total"] or state["max_total"],
@@ -126,7 +135,8 @@ async def think(state: State, runtime: Runtime[Turn]) -> dict:
     turn = runtime.context
     earlier = [(HumanMessage if h["role"] == "user" else AIMessage)(h["text"])
                for h in state["history"]]
-    speaker = Speaker(turn.say, may_mention_orders=bool(state["last_order"]))
+    speaker = Speaker(turn.say, has_order=bool(state["last_order"]),
+                      has_dishes=bool(state["cart"].get("lines")))
     answer, used = await turn.brain.think(
         [SystemMessage(instructions(state)), *earlier, HumanMessage(state["message"]),
          *state["work"]], [] if state["must_ask"] else turn.tools, speaker.hear,
@@ -136,13 +146,22 @@ async def think(state: State, runtime: Runtime[Turn]) -> dict:
     turn.usage["cost_usd"] += used["cost_usd"]
     turn.usage["models"].append(used["model"])
     return {"work": state["work"] + [answer], "thinking": state["thinking"] + 1,
-            "spoken": speaker.said.strip()}
+            "spoken": speaker.said.strip(),
+            "false_promise": speaker.false_promise and not answer.tool_calls}
 
 
-def after_think(state: State) -> Literal["use_tools", "preview", "finish"]:
+def after_think(state: State) -> Literal["use_tools", "nudge", "preview", "finish"]:
     if state["work"][-1].tool_calls and state["thinking"] < MAX_THINKING:
         return "use_tools"
+    if state["false_promise"] and not state["nudged"] and not state["must_ask"]:
+        return "nudge"
     return "preview" if state["changed"] and state["cart"].get("lines") else "finish"
+
+
+def nudge(state: State) -> dict:
+    note = HumanMessage("Note from the app: you said you added a dish, but the cart is still empty. "
+                        "Search if needed, then call add_to_cart now.")
+    return {"work": state["work"] + [note], "nudged": True}
 
 
 async def use_tools(state: State, runtime: Runtime[Turn]) -> dict:
@@ -261,12 +280,13 @@ async def place(state: State, runtime: Runtime[Turn]) \
 
 def build():
     graph = StateGraph(State, context_schema=Turn)
-    for step in (start, think, use_tools, finish, preview, wait_for_yes, place):
+    for step in (start, think, use_tools, nudge, finish, preview, wait_for_yes, place):
         graph.add_node(step.__name__, step)
     graph.add_edge(START, "start")
     graph.add_edge("start", "think")
     graph.add_conditional_edges("think", after_think)
     graph.add_edge("use_tools", "think")
+    graph.add_edge("nudge", "think")
     graph.add_edge("finish", END)
     return graph.compile(checkpointer=MemorySaver())
 

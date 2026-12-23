@@ -12,7 +12,7 @@ import uvicorn
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 from backend.agent import routes
-from backend.agent.limits import claims_an_order, is_no, is_vague, is_yes, read_limits
+from backend.agent.limits import claims_added, claims_an_order, is_no, is_vague, is_yes, read_limits
 from backend.agent.models import AllModelsFailed, Brain
 from backend.main import app
 from tests.helpers import pick
@@ -142,6 +142,26 @@ def test_false_claims_of_an_order_are_cut(chat, eval_user):
                   "Great choice! 10 ka order ho gaya hai. I have placed your order! Enjoy.")
     said = text(events).split("Your order from")[0]
     assert said.strip() == "Great choice! Enjoy."
+
+
+def test_saying_added_without_adding_is_caught(api, chat, eval_user):
+    user = eval_user()
+    brain = FakeBrain("I can add a chicken curry for you. Added.", add(VEG), "It is crispy.")
+    events = chat(user, "a crispy snack", brain=brain)
+    assert "preview" in names(events) and "chicken curry" not in text(events)
+    assert "cart is still empty" in brain.seen[1][-1].content
+
+    # Only one second chance. After that, Genie admits that it did not work.
+    events = chat(eval_user(), "a crispy snack", "Added.", "Added again.")
+    assert "preview" not in names(events) and "Added" not in text(events)
+    assert "another way" in text(events)
+
+
+@pytest.mark.parametrize("sentence, claim", [
+    ("Added.", True), ("Let me add a popular option.", True), ("I've added a dosa.", True),
+    ("Shall I add it?", False), ("Nothing was added.", False), ("How about a dosa?", False)])
+def test_added_claims(sentence, claim):
+    assert claims_added(sentence) == claim
 
 
 @pytest.mark.parametrize("sentence, claim", [

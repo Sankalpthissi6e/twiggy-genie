@@ -48,6 +48,16 @@ def claims_an_order(sentence: str) -> bool:
                                                           sentence, re.I)
 
 
+# An AI may also say "Added." without calling the tool. Questions such as "Shall I add it?" are fine.
+ADDED = re.compile(r"\b(?:added|adding|add kar (?:diya|diye|di)|"
+                   r"(?:let me|let's|i'?ll|i will|i can|i am going to|i'm going to) add)\b", re.I)
+
+
+def claims_added(sentence: str) -> bool:
+    return (bool(ADDED.search(sentence)) and not sentence.rstrip().endswith("?")
+            and not re.search(r"\b(?:not|nothing|nahi|no)\b|n't\b", sentence, re.I))
+
+
 def read_limits(text: str) -> dict:
     found = [word for match in AVOID.findall(text)
              for word in re.findall(ALLERGEN_WORDS, match, re.I)]
