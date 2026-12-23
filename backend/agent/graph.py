@@ -78,7 +78,7 @@ class Turn:
             self.tool_seconds += time.monotonic() - began
         summary = "Preview ready" if tool == "preview_order" else \
             result["message"] if tool == "place_order" else \
-            f"{len(result['lines'])} dishes in the cart" if tool == "view_cart" else \
+            f"Total ₹{result['total']}" if tool == "view_cart" else \
             shorten(tool, result)[1]
         self.emit("tool_result", {"id": number, "ok": True, "summary": summary})
         return result
@@ -248,6 +248,7 @@ async def place(state: State, runtime: Runtime[Turn]) \
         text = (result["message"].split(" Nothing is ordered yet.")[0]
                 + " Nothing is ordered yet. Are you sure you want to place it? (yes / no)")
         turn.say(text)
+        turn.emit("confirm_again", {"total": result["total"]})
         return Command(goto="wait_for_yes", update={"history": _remember(state, text),
                                                     "pending": {"id": result["confirmation_id"]}})
     turn.emit("order_placed", result)

@@ -34,10 +34,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Twiggy Genie", description="Food ordering for any AI assistant",
               lifespan=lifespan)
 
-# Only our own web app may call this server from a browser.
+# Only our own web app may call this server from a browser. Several addresses: use commas.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:5173")],
+    allow_origins=[site.strip().rstrip("/") for site in
+                   os.getenv("WEB_ORIGIN",
+                             "http://localhost:5173,http://127.0.0.1:5173").split(",")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
