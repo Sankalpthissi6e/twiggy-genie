@@ -201,7 +201,7 @@ Endpoint: `/mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. A mis
 
 | Tool | Inputs | Output |
 |---|---|---|
-| `search_restaurants` | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, min_spice?, max_spice?, limit=5 | Open restaurants in the user's city: id, name, rating, eta_min, `ordered_before` (count of this user's past orders, for G2), up to 3 matching safe dishes |
+| `search_restaurants` | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_min?, min_spice?, max_spice?, limit=5 | Open restaurants in the user's city: id, name, cuisine, rating, distance_km, eta_min, `ordered_before` (count of this user's past orders, for G2), up to 3 matching safe dishes |
 | `get_menu` | restaurant_id, max_price?, max_spice?, query? | Safe dishes only, plus `hidden_count` |
 | `add_to_cart` | dish_id, quantity=1, mode=`add` or `set` | Updated cart. `set` with quantity 0 removes the line |
 | `view_cart` | none | Lines, total, eta_min, warnings[] |
@@ -410,7 +410,7 @@ The official deadline is 27 Dec, 11:59 PM. If a gate fails, **move the schedule,
 - [ ] Seed report: row counts, closed restaurants, injected descriptions, fish dishes with no tag
 - [ ] Signup, login, profile and `POST /api/eval/token`
 - [ ] MCP server with bearer auth and **one** tool: `search_restaurants`
-- [ ] Schemas for all 8 tools written and saved in `contracts/mcp_tools.json`
+- [ ] Schema of each finished tool saved in `contracts/mcp_tools.json`. The full set of 8 freezes at the Phase 2 gate
 - [ ] Deployed to the always-on host
 
 **Out of scope.** Cart, orders, agent, UI.

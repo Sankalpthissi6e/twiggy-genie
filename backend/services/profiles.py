@@ -25,16 +25,20 @@ CITIES = {
 # "fish" is our own addition: the dataset has no tag for it.
 ALLERGENS = {
     "peanut": ["peanuts", "groundnut", "groundnuts", "moongphali"],
-    "tree_nut": ["tree_nuts", "treenut", "treenuts", "nut", "nuts", "cashew", "cashews",
+    "tree_nut": ["tree_nuts", "treenut", "treenuts", "cashew", "cashews",
                  "almond", "almonds", "walnut", "walnuts", "pistachio", "pistachios"],
     "dairy": ["milk", "lactose", "paneer", "cheese", "butter", "ghee", "curd", "cream"],
-    "gluten": ["wheat", "maida"],
+    "gluten": ["wheat", "maida", "naan", "roti", "paratha", "puri", "noodles", "bread"],
     "soy": ["soya", "soybean", "soybeans", "tofu"],
     "egg": ["eggs"],
     "shellfish": ["prawn", "prawns", "shrimp", "shrimps", "crab", "crabs", "lobster"],
     "fish": ["fishes"],
 }
 ALLERGEN_WORDS = {word: name for name, words in ALLERGENS.items() for word in [name, *words]}
+
+# Words that could mean two allergens. We block both, because guessing wrong is dangerous.
+WIDE_WORDS = {"nut": ["peanut", "tree_nut"], "nuts": ["peanut", "tree_nut"],
+              "seafood": ["fish", "shellfish"]}
 
 PROFILE_FIELDS = ("id", "email", "diet", "allergens", "budget", "city", "address")
 
@@ -61,7 +65,7 @@ def clean_allergens(words: list[str]) -> list[str]:
     for word in words:
         key = re.sub(r"[^a-z]+", "_", word.lower()).strip("_")
         if key and key != "none":
-            result.add(ALLERGEN_WORDS.get(key, key))
+            result.update(WIDE_WORDS.get(key) or [ALLERGEN_WORDS.get(key, key)])
     return sorted(result)
 
 

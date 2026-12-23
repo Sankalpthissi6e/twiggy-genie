@@ -1,0 +1,239 @@
+[
+  {
+    "name": "search_restaurants",
+    "inputSchema": {
+      "properties": {
+        "query": {
+          "default": "",
+          "description": "Words from a dish, restaurant or cuisine name, such as 'paneer biryani'. Leave empty for a general wish such as 'something spicy'.",
+          "maxLength": 100,
+          "title": "Query",
+          "type": "string"
+        },
+        "cuisine": {
+          "default": "",
+          "description": "South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or Desserts",
+          "maxLength": 40,
+          "title": "Cuisine",
+          "type": "string"
+        },
+        "veg_only": {
+          "default": false,
+          "title": "Veg Only",
+          "type": "boolean"
+        },
+        "max_price": {
+          "anyOf": [
+            {
+              "description": "Highest price of one dish, in rupees",
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Price"
+        },
+        "min_rating": {
+          "anyOf": [
+            {
+              "description": "Lowest restaurant rating",
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Rating"
+        },
+        "max_eta_min": {
+          "anyOf": [
+            {
+              "description": "Longest delivery time in minutes",
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Eta Min"
+        },
+        "min_spice": {
+          "anyOf": [
+            {
+              "description": "Use 3 or more for 'spicy'",
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Spice"
+        },
+        "max_spice": {
+          "anyOf": [
+            {
+              "description": "Use 1 or 2 for 'mild'",
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Spice"
+        },
+        "limit": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "search_restaurantsArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Dish": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "price": {
+              "description": "Rupees",
+              "title": "Price",
+              "type": "integer"
+            },
+            "veg_type": {
+              "title": "Veg Type",
+              "type": "string"
+            },
+            "spice_level": {
+              "description": "0 (mild) to 5 (very hot)",
+              "title": "Spice Level",
+              "type": "integer"
+            },
+            "rating": {
+              "title": "Rating",
+              "type": "number"
+            },
+            "eta_min": {
+              "description": "Minutes until delivery",
+              "title": "Eta Min",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "price",
+            "veg_type",
+            "spice_level",
+            "rating",
+            "eta_min"
+          ],
+          "title": "Dish",
+          "type": "object"
+        },
+        "Restaurant": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "cuisine": {
+              "title": "Cuisine",
+              "type": "string"
+            },
+            "rating": {
+              "title": "Rating",
+              "type": "number"
+            },
+            "distance_km": {
+              "title": "Distance Km",
+              "type": "number"
+            },
+            "eta_min": {
+              "description": "Fastest delivery among the matching dishes",
+              "title": "Eta Min",
+              "type": "integer"
+            },
+            "ordered_before": {
+              "description": "How many times this user ordered here",
+              "title": "Ordered Before",
+              "type": "integer"
+            },
+            "dishes": {
+              "description": "Best matching safe dishes, up to 3",
+              "items": {
+                "$ref": "#/$defs/Dish"
+              },
+              "title": "Dishes",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "cuisine",
+            "rating",
+            "distance_km",
+            "eta_min",
+            "ordered_before",
+            "dishes"
+          ],
+          "title": "Restaurant",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurants": {
+          "items": {
+            "$ref": "#/$defs/Restaurant"
+          },
+          "title": "Restaurants",
+          "type": "array"
+        },
+        "total_found": {
+          "title": "Total Found",
+          "type": "integer"
+        },
+        "unsafe_dishes_hidden": {
+          "description": "Matches hidden by the user's diet or allergies",
+          "title": "Unsafe Dishes Hidden",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "restaurants",
+        "total_found",
+        "unsafe_dishes_hidden"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    }
+  }
+]

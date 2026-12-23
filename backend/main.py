@@ -4,17 +4,29 @@ Run with:  python -m uvicorn backend.main:app --reload
 """
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.mcp_server.server import mcp
 from backend.rest import auth_routes
 from backend.services import status
 from backend.services.errors import AppError
 
-app = FastAPI(title="Twiggy Genie", description="Food ordering for any AI assistant")
+mcp_app = mcp.streamable_http_app()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with mcp.session_manager.run():  # /mcp fails without this
+        yield
+
+
+app = FastAPI(title="Twiggy Genie", description="Food ordering for any AI assistant",
+              lifespan=lifespan)
 
 # Only our own web app may call this server from a browser.
 app.add_middleware(
@@ -44,3 +56,6 @@ def health() -> dict:
 
 
 app.include_router(auth_routes.router)
+
+# Must stay last: it catches every address that is not listed above. It serves /mcp.
+app.mount("/", mcp_app)
