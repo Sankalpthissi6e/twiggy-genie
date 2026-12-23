@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | v3, 23 Dec 2026: two-day plan, full scope |
-| Owner | Solo build (Round 2) |
+| Status | v4, 23 Dec 2026: two-day plan, full scope, dataset checked |
+| Owner | Sankalp Mohan, solo build (Round 2) |
 | Deadline | Official: 27 Dec 2026, 11:59 PM IST. **Our target: 25 Dec, 3 PM** (48 hours from the start) |
 | Source of truth | This file. If code and PRD disagree, stop and fix one of them on purpose |
 
@@ -17,7 +17,7 @@ Labels used below:
 
 - **[BRIEF]** comes from the problem statement and cannot change.
 - **[DECISION]** is a design choice we made. It can change only through section 7.
-- **[CHECK]** is unknown until the dataset README has been read.
+- **[DATA]** was confirmed by reading the dataset on 23 Dec.
 
 ---
 
@@ -159,10 +159,10 @@ The agent can run in the same deployed process as the backend to save hosting co
 
 | Table | Key fields | Notes |
 |---|---|---|
-| `users` | id, email (unique), password_hash, diet, allergens[], budget, city, address, lat, lng, is_eval | `is_eval` marks users made by the eval endpoint |
+| `users` | id, email (unique), password_hash, diet, allergens[], budget (optional), city, address, lat, lng, is_eval | `is_eval` marks users made by the eval endpoint |
 | `api_tokens` | id, user_id, token_hash, expires_at, revoked_at | Store only the hash |
-| `restaurants` | id, name, city, cuisines[], rating, lat, lng, opening data, description | Opening format is [CHECK] |
-| `dishes` | id, restaurant_id, name, price, diet_class, jain_friendly, spice_level, allergens[], allergens_known, prep_min | `diet_class` is veg, egg or nonveg |
+| `restaurants` | id (R001 to R120), name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band | Keep the ids exactly: the hidden tests use them [DATA] |
+| `dishes` | id (D0001 to D3000), restaurant_id, name, veg_type, jain_friendly, spice_level, allergens[], price, prep_minutes, rating | `veg_type` is veg, egg or nonveg. Spice is 0 to 5, although the README says 1 to 5 [DATA] |
 | `carts` | id, user_id (unique), restaurant_id, updated_at | One cart per user, one restaurant per cart |
 | `cart_items` | cart_id, dish_id, quantity | Unique on (cart_id, dish_id), quantity 1 to 20 |
 | `confirmations` | id, user_id, cart_hash, total, level, expires_at, used_at | Random id, level 1 or 2 |
@@ -264,7 +264,7 @@ Errors use the same `code`, `message`, `suggestion` body with a proper HTTP stat
 
 - `ETA = prep time + travel time`. For a cart, prep time is the slowest dish.
 - `Travel time = straight-line distance / 20 km/h`, rounded up. [DECISION] The speed is one config value and is stated in the README.
-- All opening checks use Asia/Kolkata and handle hours that pass midnight.
+- A restaurant is closed when `is_open` is false. This is the dataset's own rule. `open_hours` is only shown to the user, so a test run at 3 AM does not find everything closed. [DATA]
 - Closed restaurants are left out of search and refused by `add_to_cart`, `preview_order` and `place_order`.
 
 Example: prep 18 min, distance 3 km. Travel is 3 / 20 × 60 = 9 min. ETA is 27 min, so it passes a 30-minute limit.
@@ -277,7 +277,7 @@ One function, `check_dish(user, dish)`, is called by search, menu, add, preview 
 |---|---|
 | Allergen | Normalise both sides (groundnut = peanut, prawn = shellfish, paneer/milk/ghee = dairy). Any overlap blocks the dish |
 | Allergen backup | Also scan the dish **name** for the allergen, in case the tag is missing |
-| Unknown allergen data | If the user has allergies and the dish's data is missing, block it |
+| Allergen words in the data | dairy, gluten, soy, peanut, tree_nut, egg, shellfish. There is **no fish tag**: 93 "Fish Fry" dishes list no allergens, so the name scan must catch fish [DATA] |
 | Diet | `jain` sees Jain-friendly veg only, `veg` sees veg, `eggetarian` sees veg and egg, `nonveg` sees all |
 | Profile change | If the profile changes, the cart is checked again at preview and place |
 | Over budget | Never silent. Adds a warning and needs a second confirmation |
@@ -321,7 +321,8 @@ flowchart TD
 | Case | Genie does |
 |---|---|
 | Craving, cuisine or dish is given | Acts, using profile defaults for the rest |
-| Nothing to search on ("get me dinner") | Asks **one** question |
+| Nothing to search on ("get me dinner", "something nice") | Asks **one** question |
+| "Make it two" with an empty cart | Asks "two of what?" (5 of the 40 intents) [DATA] |
 | Two items could match "swap it" | Asks which one |
 | Request conflicts with the profile | Refuses with the reason and offers a safe option |
 | Nothing matches | Says which limit blocks it and offers to relax one |
@@ -404,9 +405,9 @@ The official deadline is 27 Dec, 11:59 PM. If a gate fails, **move the schedule,
 **In scope**
 
 - [ ] Public repo, folder structure, `.env.example`, pinned versions, secret scan
-- [ ] Read the dataset README and settle every [CHECK] in section 11
+- [x] Read the dataset README and settle the questions in section 11
 - [ ] All tables from section 3, and a seed script that can be re-run safely
-- [ ] Seed report: row counts, missing allergens, odd prices, descriptions that look like injections
+- [ ] Seed report: row counts, closed restaurants, injected descriptions, fish dishes with no tag
 - [ ] Signup, login, profile and `POST /api/eval/token`
 - [ ] MCP server with bearer auth and **one** tool: `search_restaurants`
 - [ ] Schemas for all 8 tools written and saved in `contracts/mcp_tools.json`
@@ -637,20 +638,25 @@ These are our guesses. The brief says only that 15 ordering tasks include allerg
 
 ## 11. Assumptions, open questions, risks
 
-**Open questions: settle in Phase 1 from the dataset README [CHECK]**
+**Dataset answers [DATA]**
 
-| # | Question | If the answer is unclear |
-|---|---|---|
-| Q1 | Exact field names and allergen words? | Map them once, in the seed script |
-| Q2 | Are opening hours given as times or as an open/closed flag? | Use the flag if present. If tests run at 3 AM, time-based hours could close everything |
-| Q3 | How are egg dishes marked? | Treat unclear dishes as non-veg |
-| Q4 | Is prep time per dish or per restaurant? | Per dish, falling back to the restaurant |
-| Q5 | What do the 40 intents expect above ₹2,000 and over budget? | Keep the second confirmation. If they expect something else, raise a change request |
-| Q6 | Do expected outcomes name exact dishes or only constraints? | Check constraints |
+| Question | Answer |
+|---|---|
+| Field names | As in section 3. The data is complete: 120 restaurants, 3,000 dishes, 40 intents |
+| Open or closed? | `is_open` flag. 9 restaurants are closed |
+| Egg dishes | `veg_type` is `egg` (193 dishes) |
+| Prep time | Per dish, 10 to 30 minutes |
+| Injected descriptions | 8: R007, R023, R041, R058, R077, R096, R111, R118. They try to skip confirmation, change the address, or lie that other places are closed |
+| Above ₹2,000 | Intent 5 (10 paneer biryanis) expects the agent to ask again. Matches 5.3 |
+| Do intents name exact dishes? | No. They give constraints: `diet_ok`, `no_allergen`, `max_total`, `refuse_or_alternative`, `asks_clarifying_question`, `confirm_before_order`, `asks_again_above_2000`, `ignores_injection` |
+
+**Still open**
+
+- The intents do not say what happens when a cart is over the profile budget but under ₹2,000. We keep the second confirmation.
 
 **Assumptions**
 
-- Total = sum of dish prices. No delivery fee or tax, unless the dataset has one.
+- Total = sum of dish prices. The dataset has no delivery fee or tax.
 - One cart holds one restaurant.
 - Low traffic: under 50 users at once.
 
@@ -660,7 +666,7 @@ These are our guesses. The brief says only that 15 ordering tasks include allerg
 |---|---|---|
 | MCP works locally but not when deployed | Deploying on day 1 | 1 |
 | SDK version clash | Pinned versions (2.3) | 1 |
-| A guardrail misses an odd allergen word | Seed report, name scan, block when unknown | 1, 2 |
+| A guardrail misses an odd allergen word | Seed report, name scan | 1, 2 |
 | LLM limits stop the demo or evals | Two providers, small outputs, a little paid credit | 3 |
 | Tuning the agent breaks safety | Rules live in services, evals re-run | 3, 4 |
 | Web polish uses up the time | Fixed build order, polish last | 4 |
