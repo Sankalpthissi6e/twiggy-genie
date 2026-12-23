@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field
 
 from backend.services import auth, search
 
-# Render sets RENDER_EXTERNAL_HOSTNAME by itself. Elsewhere, set PUBLIC_HOST.
-PUBLIC_HOST = os.getenv("PUBLIC_HOST") or os.getenv("RENDER_EXTERNAL_HOSTNAME") or "localhost"
+# Railway and Render set their own variable. On any other host, set PUBLIC_HOST.
+PUBLIC_HOST = (os.getenv("PUBLIC_HOST") or os.getenv("RAILWAY_PUBLIC_DOMAIN")
+               or os.getenv("RENDER_EXTERNAL_HOSTNAME") or "localhost")
 
 
 class UserToken(AccessToken):
